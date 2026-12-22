@@ -1,4 +1,4 @@
-import { AndromedaGlass } from "../src/andromeda-glass.js";
+import { AndromedaGlass } from "../src/andromeda-glass.js?v=0.1.0";
 
 /* ------------------------- draggable lens -------------------------- */
 
@@ -199,9 +199,10 @@ const updateStatus = () => {
   if (versionChip) versionChip.textContent = `v${AndromedaGlass.version}`;
   if (envChip) {
     const env = AndromedaGlass.environment;
-    envChip.textContent = `${env.live ? "live" : "blur"} · dpr ${Number(
-      env.dpr,
-    ).toFixed(1)}`;
+    const inst = preview ? AndromedaGlass.get(preview) : null;
+    const mode =
+      inst && !inst.destroyed ? inst.mode || "inicial" : "sin material";
+    envChip.textContent = `${mode} · dpr ${Number(env.dpr).toFixed(1)}`;
   }
 };
 
