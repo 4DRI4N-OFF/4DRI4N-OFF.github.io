@@ -35,6 +35,7 @@
           <a href="#lens">Lens</a>
           <a href="#material">Material</a>
           <a href="#lab">Lab</a>
+          <a href="#api">API</a>
           <a href="#docs">Docs</a>
         </nav>
         <a class="topbar-badge" href="#docs">v0.1</a>
@@ -420,10 +421,10 @@
                   <button
                     type="button"
                     class="seg-btn"
-                    data-lab-shape="pill"
-                    aria-pressed="true"
+                    data-lab-shape="auto"
+                    aria-pressed="false"
                   >
-                    Cápsula
+                    Auto
                   </button>
                   <button
                     type="button"
@@ -433,9 +434,66 @@
                   >
                     Redondeada
                   </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-shape="pill"
+                    aria-pressed="true"
+                  >
+                    Cápsula
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-shape="circle"
+                    aria-pressed="false"
+                  >
+                    Círculo
+                  </button>
                 </div>
                 <span class="lab-note-inline"
                   >El perfil de la lente sigue la forma de la superficie.</span
+                >
+              </div>
+            </div>
+
+            <div class="lab-row">
+              <label class="lab-label" for="lab-radius">Radio</label>
+              <div class="lab-row-body">
+                <input
+                  id="lab-radius"
+                  type="range"
+                  min="0"
+                  max="80"
+                  step="1"
+                  value="29"
+                  disabled
+                />
+                <output
+                  class="lab-value"
+                  id="lab-radius-value"
+                  for="lab-radius"
+                  >Cápsula</output
+                >
+              </div>
+            </div>
+
+            <div class="lab-row">
+              <label class="lab-label" for="lab-bezel">Bisel</label>
+              <div class="lab-row-body">
+                <input
+                  id="lab-bezel"
+                  type="range"
+                  min="0"
+                  max="40"
+                  step="1"
+                  value="16"
+                />
+                <output
+                  class="lab-value"
+                  id="lab-bezel-value"
+                  for="lab-bezel"
+                  >Auto</output
                 >
               </div>
             </div>
@@ -476,6 +534,70 @@
                   id="lab-specular-value"
                   for="lab-specular"
                   >0.92</output
+                >
+              </div>
+            </div>
+
+            <div class="lab-row">
+              <label class="lab-label" for="lab-blur">Blur</label>
+              <div class="lab-row-body">
+                <input
+                  id="lab-blur"
+                  type="range"
+                  min="0"
+                  max="24"
+                  step="0.1"
+                  value="2.4"
+                />
+                <output
+                  class="lab-value"
+                  id="lab-blur-value"
+                  for="lab-blur"
+                  >2.40</output
+                >
+              </div>
+            </div>
+
+            <div class="lab-row">
+              <label class="lab-label" for="lab-fallback-blur"
+                >Blur fallback</label
+              >
+              <div class="lab-row-body">
+                <input
+                  id="lab-fallback-blur"
+                  type="range"
+                  min="0"
+                  max="32"
+                  step="0.5"
+                  value="12.5"
+                />
+                <output
+                  class="lab-value"
+                  id="lab-fallback-blur-value"
+                  for="lab-fallback-blur"
+                  >Auto</output
+                >
+              </div>
+            </div>
+
+            <div class="lab-row">
+              <label class="lab-label" for="lab-saturation"
+                >Saturación</label
+              >
+              <div class="lab-row-body">
+                <input
+                  id="lab-saturation"
+                  type="range"
+                  min="0.2"
+                  max="3"
+                  step="0.05"
+                  value="1.6"
+                />
+                <output
+                  class="lab-value"
+                  id="lab-saturation-value"
+                  for="lab-saturation"
+                  >1.60</output
                 >
               </div>
             </div>
@@ -531,6 +653,248 @@
                 >
               </div>
             </div>
+
+            <div class="lab-row">
+              <span class="lab-label" id="lab-scheme-label">Esquema</span>
+              <div
+                class="lab-row-body"
+                role="group"
+                aria-labelledby="lab-scheme-label"
+              >
+                <div class="segmented">
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-scheme="auto"
+                    aria-pressed="true"
+                  >
+                    Auto
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-scheme="light"
+                    aria-pressed="false"
+                  >
+                    Claro
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-scheme="dark"
+                    aria-pressed="false"
+                  >
+                    Oscuro
+                  </button>
+                </div>
+                <span class="lab-note-inline"
+                  >Controla el tinte y el contraste del material.</span
+                >
+              </div>
+            </div>
+
+            <div class="lab-row">
+              <span class="lab-label" id="lab-content-label">Contenido</span>
+              <div
+                class="lab-row-body"
+                role="group"
+                aria-labelledby="lab-content-label"
+              >
+                <div class="segmented">
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-content="auto"
+                    aria-pressed="true"
+                  >
+                    Auto
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-content="light"
+                    aria-pressed="false"
+                  >
+                    Claro
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-content="dark"
+                    aria-pressed="false"
+                  >
+                    Oscuro
+                  </button>
+                </div>
+                <span class="lab-note-inline"
+                  >Fuerza el color de símbolos y texto sobre el vidrio.</span
+                >
+              </div>
+            </div>
+
+            <div class="lab-row">
+              <span class="lab-label" id="lab-interactive-label"
+                >Interacción</span
+              >
+              <div
+                class="lab-row-body"
+                role="group"
+                aria-labelledby="lab-interactive-label"
+              >
+                <div class="segmented">
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-interactive="auto"
+                    aria-pressed="true"
+                  >
+                    Auto
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-interactive="true"
+                    aria-pressed="false"
+                  >
+                    Sí
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-interactive="false"
+                    aria-pressed="false"
+                  >
+                    No
+                  </button>
+                </div>
+                <span class="lab-note-inline"
+                  >Activa la escala elástica al pulsar el preview.</span
+                >
+              </div>
+            </div>
+
+            <div class="lab-row">
+              <span class="lab-label" id="lab-elevated-label"
+                >Elevación</span
+              >
+              <div
+                class="lab-row-body"
+                role="group"
+                aria-labelledby="lab-elevated-label"
+              >
+                <div class="segmented">
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-elevated="true"
+                    aria-pressed="true"
+                  >
+                    Sí
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-elevated="false"
+                    aria-pressed="false"
+                  >
+                    No
+                  </button>
+                </div>
+                <span class="lab-note-inline"
+                  >Controla la sombra exterior de la superficie.</span
+                >
+              </div>
+            </div>
+
+            <div class="lab-row">
+              <span class="lab-label" id="lab-prefer-label">Render</span>
+              <div
+                class="lab-row-body"
+                role="group"
+                aria-labelledby="lab-prefer-label"
+              >
+                <div class="segmented">
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-prefer="auto"
+                    aria-pressed="true"
+                  >
+                    Auto
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-prefer="live"
+                    aria-pressed="false"
+                  >
+                    Live
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-prefer="source"
+                    aria-pressed="false"
+                  >
+                    Source
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-prefer="blur"
+                    aria-pressed="false"
+                  >
+                    Blur
+                  </button>
+                </div>
+                <span class="lab-note-inline"
+                  >Live solo refracta en Chromium; Source usa la lente WebGL;
+                  Blur es el respaldo.</span
+                >
+              </div>
+            </div>
+
+            <div class="lab-row">
+              <span class="lab-label" id="lab-backdrop-label">Fondo</span>
+              <div
+                class="lab-row-body"
+                role="group"
+                aria-labelledby="lab-backdrop-label"
+              >
+                <div class="segmented">
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-backdrop="scene"
+                    aria-pressed="true"
+                  >
+                    Escena
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-lab-backdrop="none"
+                    aria-pressed="false"
+                  >
+                    Sin fondo
+                  </button>
+                </div>
+                <span class="lab-note-inline"
+                  >Sin fondo conocido se usa Live en Chromium o blur de
+                  respaldo.</span
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="lab-actions">
+            <button type="button" class="lab-reset" id="lab-reset">
+              Restablecer óptica
+            </button>
+            <span class="lab-note-inline"
+              >Vuelve a Regular, cápsula, escena y a los valores base de la
+              librería.</span
+            >
           </div>
 
           <p class="lab-note">
@@ -541,9 +905,91 @@
         </div>
       </section>
 
+      <section id="api" class="section" aria-labelledby="api-title">
+        <div class="section-head">
+          <p class="kicker">04 · La API</p>
+          <h2 id="api-title">Cada método, en un botón.</h2>
+          <p>
+            Prueba la API pública sobre el preview del laboratorio. Cada acción
+            escribe su resultado en el registro; <code>detach()</code> y
+            <code>destroy()</code> retiran el material y <code>attach()</code>
+            lo reconstruye con la óptica actual.
+          </p>
+        </div>
+
+        <div class="panel api-panel">
+          <div class="api-head">
+            <div>
+              <h3 class="lab-title">Andromeda Glass API</h3>
+              <p class="lab-sub">
+                El mismo objeto que usarías en tu web, llamando al preview.
+              </p>
+            </div>
+            <div class="api-chips" aria-label="Estado de la API">
+              <span class="api-chip" id="api-version">v0.1.0</span>
+              <span class="api-chip" id="api-env">live · blur</span>
+            </div>
+          </div>
+
+          <div class="api-actions">
+            <button type="button" class="api-btn" data-api="attach">
+              attach()
+            </button>
+            <button type="button" class="api-btn" data-api="get">get()</button>
+            <button type="button" class="api-btn" data-api="enhance">
+              enhance()
+            </button>
+            <button type="button" class="api-btn" data-api="refresh">
+              refresh()
+            </button>
+            <button type="button" class="api-btn" data-api="refreshAll">
+              refreshAll()
+            </button>
+            <button type="button" class="api-btn" data-api="set">set()</button>
+            <button type="button" class="api-btn" data-api="clearOverrides">
+              clearOverrides()
+            </button>
+            <button type="button" class="api-btn" data-api="updateSource">
+              updateSource()
+            </button>
+            <button type="button" class="api-btn" data-api="setDefaults">
+              setDefaults()
+            </button>
+            <button type="button" class="api-btn" data-api="getDefaults">
+              getDefaults()
+            </button>
+            <button type="button" class="api-btn" data-api="start">
+              start()
+            </button>
+            <button type="button" class="api-btn" data-api="detach">
+              detach()
+            </button>
+            <button type="button" class="api-btn" data-api="destroy">
+              destroy()
+            </button>
+            <button type="button" class="api-btn" data-api="environment">
+              environment
+            </button>
+            <button type="button" class="api-btn" data-api="version">
+              version
+            </button>
+            <button type="button" class="api-btn" data-api="defaults">
+              defaults
+            </button>
+          </div>
+
+          <pre
+            class="api-log"
+            id="api-log"
+            aria-live="polite"
+            tabindex="0"
+          >Listo. Usa los botones para llamar a la API.</pre>
+        </div>
+      </section>
+
       <section id="docs" class="section" aria-labelledby="docs-title">
         <div class="section-head">
-          <p class="kicker">04 · El código</p>
+          <p class="kicker">05 · El código</p>
           <h2 id="docs-title">Tres líneas para usarlo.</h2>
           <p>
             Un archivo, cero dependencias, cualquier framework. Mejora

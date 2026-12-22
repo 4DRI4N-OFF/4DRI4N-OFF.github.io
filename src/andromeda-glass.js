@@ -1318,6 +1318,7 @@ class GlassInstance {
     this.styles.restore();
     this.el.removeAttribute("data-ag-mode");
     this.el.removeAttribute("data-ag-render");
+    if (this.custom && this.el._instance === this) this.el._instance = null;
     byElement.delete(this.el);
   }
 
@@ -2875,14 +2876,17 @@ function attach(el, options = {}) {
   let inst = byElement.get(el);
   if (inst) {
     if (!inst.connected && !inst.destroyed) inst.connect();
+    if (inst.custom) el._instance = inst;
     if (options && Object.keys(options).length) inst.set(options);
     return inst;
   }
+  const custom = el.tagName === "ANDROMEDA-GLASS";
   inst = new GlassInstance(el, {
-    custom: el.tagName === "ANDROMEDA-GLASS",
+    custom,
     manual: options,
   });
   byElement.set(el, inst);
+  if (custom) el._instance = inst;
   inst.connect();
   return inst;
 }
@@ -2891,6 +2895,7 @@ function detach(el) {
   if (!isBrowser || !el) return;
   const inst = byElement.get(el);
   if (inst) inst.destroy();
+  if (el.tagName === "ANDROMEDA-GLASS" && el._instance) el._instance = null;
   if (pendingDestroy.has(el)) {
     clearTimeout(pendingDestroy.get(el));
     pendingDestroy.delete(el);

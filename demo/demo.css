@@ -1247,3 +1247,179 @@ pre.code code {
     opacity: 1;
   }
 }
+
+/* ------------------- full optics lab + API console ------------------ */
+
+.lab-preview.is-icon {
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.lab-preview.is-icon > span:last-child {
+  display: none;
+}
+
+.lab-preview.is-icon .lab-preview-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.lab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 16px;
+  padding: 14px 4px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.lab-actions .lab-note-inline {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.lab-reset {
+  height: 35px;
+  padding: 0 15px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 0.17s ease,
+    transform 0.17s ease;
+}
+
+.lab-reset:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.lab-reset:active {
+  transform: translateY(1px);
+}
+
+.lab-reset:focus-visible,
+.api-btn:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}
+
+.api-panel {
+  padding-bottom: clamp(17px, 2.6vw, 26px);
+}
+
+.api-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.api-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.api-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+  color: rgb(255 255 255 / 0.72);
+  font-family:
+    ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.api-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+
+.api-btn {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 11px;
+  background: rgb(255 255 255 / 0.055);
+  color: rgb(255 255 255 / 0.82);
+  font-family:
+    ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
+}
+
+.api-btn:hover {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+
+.api-btn:active {
+  transform: translateY(1px);
+}
+
+.api-log {
+  max-height: 270px;
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 18px;
+  background: rgb(0 0 0 / 0.34);
+  color: #cfe1ff;
+  font-family:
+    ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono",
+    monospace;
+  font-size: 11.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 700px) {
+  .api-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 380px) {
+  .seg-btn {
+    padding: 0 8px;
+    font-size: 10.5px;
+  }
+
+  .lab-preview.is-icon {
+    width: 56px;
+    height: 56px;
+  }
+
+  .api-btn {
+    padding: 0 10px;
+    font-size: 10.5px;
+  }
+}

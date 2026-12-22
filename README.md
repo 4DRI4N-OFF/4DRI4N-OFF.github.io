@@ -3,6 +3,13 @@
 **Liquid Glass para cualquier web, con cualquier tecnología.**  
 Un único web component, sin dependencias, que lleva el material de Apple a HTML, React, Vue, Svelte, Angular, Astro, Laravel, Rails, WordPress o cualquier stack que pueda cargar un módulo ES.
 
+**Preview en GitHub Pages:**  
+https://4dri4n-off.github.io/
+
+La preview incluye todos los botones y funciones: la lente arrastrable, las
+tarjetas Regular y Clear, el laboratorio con cada opción de la óptica y una
+consola para llamar a todos los métodos públicos de la API.
+
 Andromeda Glass es una implementación independiente del material **Liquid Glass** presentado por Apple en la WWDC25. Sigue su modelo óptico y de interacción —perfil convex squircle, refracción de Snell, lente normalizado al bisel, luz especular direccional, tinte adaptativo y las variantes Regular y Clear— sin usar código privado de Apple.
 
 Abre [`index.html`](index.html) para ver la demo: una lente arrastrable sobre una fotografía, tarjetas Regular y Clear, un laboratorio de óptica en vivo y ejemplos de uso.
