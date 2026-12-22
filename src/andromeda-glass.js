@@ -1679,9 +1679,9 @@ class GlassInstance {
     return null;
   }
 
-  sampleAmbientScheme(opts, srcInfo, sourceInfo, rect) {
+  sampleAmbientScheme(opts, rect, sourceInfo) {
     if (opts.scheme === "light" || opts.scheme === "dark") return opts.scheme;
-    if (srcInfo && sourceInfo) {
+    if (rect && sourceInfo) {
       const crop = computeSourceCrop(sourceInfo, rect);
       if (crop) {
         const lum = sampleDrawableLuminance(
