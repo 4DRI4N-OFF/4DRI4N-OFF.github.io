@@ -1,0 +1,36 @@
+{
+  "name": "andromeda-glass",
+  "version": "0.1.0",
+  "description": "Liquid Glass for any web stack: a zero-dependency web component with Snell-based refraction, specular rim light, adaptive tint and Regular/Clear variants.",
+  "type": "module",
+  "main": "./src/andromeda-glass.js",
+  "module": "./src/andromeda-glass.js",
+  "types": "./src/andromeda-glass.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/andromeda-glass.d.ts",
+      "import": "./src/andromeda-glass.js",
+      "default": "./src/andromeda-glass.js"
+    },
+    "./andromeda-glass.css": "./src/andromeda-glass.css"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "liquid-glass",
+    "andromeda-glass",
+    "glassmorphism",
+    "web-components",
+    "refraction",
+    "svg-filter",
+    "webgl",
+    "zero-dependencies"
+  ],
+  "license": "MIT",
+  "sideEffects": [
+    "./src/andromeda-glass.js"
+  ]
+}

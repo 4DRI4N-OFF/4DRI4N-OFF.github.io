@@ -1,0 +1,41 @@
+/* Andromeda Glass — optional structural rules for strict CSP setups.
+ * Normal usage needs no stylesheet: the module installs these rules itself. */
+:where(andromeda-glass:not([hidden])) {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+:where(
+  [data-andromeda-glass][data-ag-mode="source"],
+  andromeda-glass[data-ag-mode="source"]
+) {
+  position: relative;
+}
+
+:where(
+  span[data-andromeda-glass]:not([hidden]),
+  a[data-andromeda-glass]:not([hidden]),
+  label[data-andromeda-glass]:not([hidden]),
+  small[data-andromeda-glass]:not([hidden]),
+  strong[data-andromeda-glass]:not([hidden]),
+  em[data-andromeda-glass]:not([hidden]),
+  b[data-andromeda-glass]:not([hidden]),
+  i[data-andromeda-glass]:not([hidden]),
+  code[data-andromeda-glass]:not([hidden]),
+  time[data-andromeda-glass]:not([hidden]),
+  mark[data-andromeda-glass]:not([hidden]),
+  abbr[data-andromeda-glass]:not([hidden]),
+  cite[data-andromeda-glass]:not([hidden]),
+  kbd[data-andromeda-glass]:not([hidden]),
+  q[data-andromeda-glass]:not([hidden]),
+  s[data-andromeda-glass]:not([hidden]),
+  samp[data-andromeda-glass]:not([hidden]),
+  sub[data-andromeda-glass]:not([hidden]),
+  sup[data-andromeda-glass]:not([hidden]),
+  var[data-andromeda-glass]:not([hidden]),
+  u[data-andromeda-glass]:not([hidden]),
+  ins[data-andromeda-glass]:not([hidden]),
+  del[data-andromeda-glass]:not([hidden])
+) {
+  display: inline-block;
+}
