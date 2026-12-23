@@ -10,7 +10,7 @@ La preview incluye todos los botones y funciones: la lente arrastrable, las
 tarjetas Regular y Clear, el laboratorio con cada opción de la óptica y una
 consola para llamar a todos los métodos públicos de la API.
 
-Andromeda Glass es una implementación independiente del material **Liquid Glass** presentado por Apple en la WWDC25. Sigue su modelo óptico y de interacción —perfil convex squircle, refracción de Snell, lente normalizado al bisel, luz especular direccional, tinte adaptativo y las variantes Regular y Clear— sin usar código privado de Apple.
+Andromeda Glass es una implementación independiente del material **Liquid Glass** presentado por Apple en la WWDC25. Sigue su modelo óptico y de interacción —perfil convex squircle, refracción de Snell, lente normalizado al bisel, dispersión cromática en el borde, luz especular direccional teñida por el contenido, tinte adaptativo y las variantes Regular y Clear— sin usar código privado de Apple.
 
 Abre [`index.html`](index.html) para ver la demo: una lente arrastrable sobre una fotografía, tarjetas Regular y Clear, un laboratorio de óptica en vivo y ejemplos de uso.
 
@@ -153,23 +153,34 @@ eso es glassmorphism, un panel esmerilado. Liquid Glass es una lente. Andromeda 
    (`n₁ = 1`, `n₂ = 1.5`). Esa magnitud se normaliza y se limita al grosor del
    bisel: el centro de la superficie queda limpio y el borde es donde más se
    desvía la luz.
-3. **Mapa de desplazamiento SVG.** El campo de vectores se convierte en una
-   imagen `RGBA` (rojo = eje X, verde = eje Y, 128 = sin desplazamiento) y se
-   aplica con `<feDisplacementMap>`. En Chromium se usa como
+3. **Dispersión cromática.** En el shader WebGL los canales rojo y azul se
+   muestrean ligeramente separados a lo largo de la dirección de refracción. La
+   separación crece hacia el borde de la lente, donde la luz se desvía más, y se
+   apaga en el centro: así aparece el fleco de color que separa un vidrio real
+   de un simple blur.
+4. **Mapa de desplazamiento y blur de lente.** El campo de vectores se convierte
+   en una imagen `RGBA` (rojo = eje X, verde = eje Y, 128 = sin desplazamiento).
+   En Chromium se aplica con `<feDisplacementMap>` y
    `backdrop-filter: url(#id)` para refractar **la página viva** que hay detrás.
-4. **Luz especular direccional.** A partir de la normal del bisel y de una luz
-   fija se genera un mapa de luz y sombra: el borde iluminado recibe un brillo
-   blanco y el opuesto una sombra. Se superpone con CSS, así que el efecto de
-   luz funciona también cuando el fondo se dibuja por WebGL.
-5. **Tinte adaptativo.** Se muestrea la luminancia del contenido de detrás (la
+   En Safari, Firefox y en `prefer="source"` el mapa se sube a WebGL y el shader
+   hace la refracción con un blur gaussiano de 9 muestras (27 cuando la
+   dispersión está activa), sin `backdrop-filter: url()`.
+5. **Luz especular direccional y teñida.** A partir de la normal del bisel y de
+   una luz fija se genera un mapa de luz y sombra: el borde iluminado recibe un
+   brillo y el opuesto una sombra. En los modos `live` y `blur` se superpone con
+   CSS; en el modo `source` el mapa se sube como textura WebGL y el shader
+   ilumina el propio color refractado, aclarándolo en el borde iluminado y
+   oscureciéndolo en el opuesto, en lugar de pintar blanco y negro puros.
+6. **Tinte adaptativo.** Se muestrea la luminancia del contenido de detrás (la
    imagen del `backdrop` o el DOM que hay bajo el elemento), se elige el modo
    claro u oscuro de contenido y se ajusta el relleno. Regular cambia de claro a
-   oscuro según lo que tiene debajo; Clear permanece más transparente y añade una
-   capa de dimming para la lectura.
-6. **Dos variantes.** `regular` es la versión cotidiana, adaptable y legible
+   oscuro según lo que tiene debajo; Clear permanece más transparente, reduce la
+   opacidad del tinte y añade una capa de dimming para la lectura. El tinte y el
+   dimming se aplican dentro del shader en modo `source`.
+7. **Dos variantes.** `regular` es la versión cotidiana, adaptable y legible
    sobre cualquier contenido. `clear` es deliberadamente más transparente y está
    pensada para fondos ricos en medios y contenido claro y en negrita encima.
-7. **Respuesta de líquido.** El brillo sigue al puntero, los controles
+8. **Respuesta de líquido.** El brillo sigue al puntero, los controles
    interactivos se hunden ligeramente al pulsar y el material puede recibir un
    tinte que no es un relleno opaco: se mezcla con la luz del fondo. La física
    se desactiva con `prefers-reduced-motion`.
@@ -186,8 +197,8 @@ Andromeda Glass elige el mejor camino que el navegador puede dibujar de verdad:
 
 | Modo | Dónde | Qué hace |
 | --- | --- | --- |
-| **live** | Chromium de escritorio y Android | `backdrop-filter: url(#filtro)` refracta directamente el contenido vivo de la página. Es el camino más fiel. |
-| **source** | Chromium, Safari/iOS y Firefox | Refracta una copia del fondo conocido con WebGL y la pinta detrás del contenido. No depende de `backdrop-filter: url()`, que Safari no soporta. |
+| **live** | Chromium de escritorio y Android | `backdrop-filter: url(#filtro)` refracta directamente el contenido vivo de la página; el tinte y la luz especular van en capas CSS. |
+| **source** | Chromium, Safari/iOS y Firefox | Refracta una copia conocida del fondo con WebGL: Snell, blur de lente, dispersión cromática y luz especular teñida por el contenido en el shader. No depende de `backdrop-filter: url()`, que Safari no soporta. |
 | **blur** | Navegadores sin WebGL, CSP que bloquea `data:`, fondos sin fuente o `prefer="blur"` | `backdrop-filter: blur()` + tinte adaptativo + luz especular. Sigue siendo un material legible, pero sin lente. |
 
 **Safari y Firefox no dibujan `backdrop-filter: url()`.** Para que la lente
@@ -308,8 +319,8 @@ const glass = AndromedaGlass.attach(element, {
   radius: 16,
   bezel: 14,
   refraction: 1, // 0–2.5
-  blur: 2.4, // px, live
-  fallbackBlur: 14, // px, fallback
+  blur: 7.1, // px, live; automático si se omite
+  fallbackBlur: 13.6, // px, fallback; automático si se omite
   specular: 0.92, // 0–2
   saturation: 1.6,
   tint: "rgba(10, 132, 255, 0.55)",
@@ -447,15 +458,17 @@ la capa visual lleva `aria-hidden="true"`.
 - La forma se mide con `ResizeObserver` (`border-box`), no con
   `getBoundingClientRect()` en mitad de una transición. Si cambias el tamaño del
   elemento, el mapa se recalcula con un pequeño `debounce`.
-- El modo `source` sube la textura al contexto WebGL y dibuja en un canvas del
-  tamaño de la superficie. Los fondos estáticos se suben una vez; los vídeos y
-  canvas se actualizan a 30/60 fps solo cuando son visibles y la pestaña no está
-  oculta.
+- El modo `source` sube la textura de origen, el mapa de desplazamiento y el
+  mapa especular al contexto WebGL y dibuja en un canvas del tamaño de la
+  superficie. Los fondos estáticos se suben una vez; los vídeos y canvas se
+  actualizan a 30/60 fps solo cuando son visibles y la pestaña no está oculta.
+  El blur del shader usa 9 muestras y la dispersión cromática añade 18 muestras
+  más solo en las zonas del bisel donde la refracción es intensa.
 - El modo `live` en Chromium añade un filtro SVG por elemento y usa
   `backdrop-filter: url(#filtro)`. El filtro se reconstruye solo cuando cambia
   la forma o la óptica, no en cada fotograma.
 - Para un efecto más ligero, usa `prefer="blur"`, `material="clear"` (menos
-  blur) o menos elementos de vidrio.
+  blur), `refraction="0"` (sin dispersión) o menos elementos de vidrio.
 
 No se anima `backdrop-filter`, `blur` ni `scale` del filtro SVG en hover: se
 animan propiedades de composición (escala de pulsación) y el brillo del puntero

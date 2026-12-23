@@ -172,8 +172,24 @@ const materialNotes = {
 };
 
 const specularDefault = (material) => (material === "clear" ? 0.7 : 0.92);
-const blurDefault = (material) => (material === "clear" ? 0.8 : 2.4);
-const fallbackDefault = (material) => (material === "clear" ? 4 : 12.5);
+const clampValue = (value, min, max) =>
+  value < min ? min : value > max ? max : value;
+const previewMinSide = () => {
+  if (!preview) return 62;
+  const rect = preview.getBoundingClientRect();
+  const side = Math.min(rect.width, rect.height);
+  return side > 0 ? side : 62;
+};
+// Mirrors the library's automatic lens blur and fallback formulas so the
+// slider shows the value the shader actually uses while it is untouched.
+const blurDefault = (material) => {
+  const scale = clampValue(previewMinSide() / 48, 0.6, 1.8);
+  return (material === "clear" ? 2.0 : 5.5) * scale;
+};
+const fallbackDefault = (material) =>
+  material === "clear"
+    ? 4
+    : clampValue(previewMinSide() * 0.22, 8, 22);
 const bezelDefault = (shape) =>
   shape === "rounded" ? 8 : shape === "circle" ? 17 : shape === "pill" ? 15 : 16;
 
@@ -272,7 +288,7 @@ const syncUiFromOptions = (options) => {
   blurTouched = options.blur != null;
   if (blur && blurValue) {
     const b = blurTouched ? Number(options.blur) : blurDefault(material);
-    blur.value = String(b);
+    blur.value = String(Math.round(b * 100) / 100);
     blurValue.textContent = b.toFixed(2);
   }
 
@@ -283,7 +299,8 @@ const syncUiFromOptions = (options) => {
       fallbackBlur.value = String(f);
       fallbackBlurValue.textContent = `${f.toFixed(1)} px`;
     } else {
-      fallbackBlur.value = String(fallbackDefault(material));
+      const f = fallbackDefault(material);
+      fallbackBlur.value = String(Math.round(f * 10) / 10);
       fallbackBlurValue.textContent = "Auto";
     }
   }

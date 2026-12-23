@@ -555,7 +555,9 @@ function generateMaps(geom, specStrength, env) {
   const lightAngle = Math.PI / 3;
   const lightX = Math.cos(lightAngle);
   const lightY = Math.sin(lightAngle);
-  const specBand = 2.0; // CSS px of rim light
+  // The specular band scales with the lens so small pills and large cards
+  // keep the same rim-light proportions.
+  const specBand = clamp(Math.min(qw, qh) * 0.07, 1.6, 10); // CSS px of rim light
 
   if (hasDisplacement || hasSpecular) {
     const e = 0.75;
@@ -1016,6 +1018,9 @@ void main() {
 }
 `;
 
+// Chromatic dispersion of the lens, as a fraction of the refracted offset.
+const SPECTRAL_DISPERSION = 0.08;
+
 const FRAG_SRC = `
 precision highp float;
 precision highp sampler2D;
@@ -1023,24 +1028,23 @@ varying vec2 vUv;
 
 uniform sampler2D uSource;
 uniform sampler2D uMap;
-uniform vec4 uCrop;      // u0, v0, u1, v1 in source UV
-uniform vec2 uPeak;      // peak displacement / element size (UV)
-uniform vec2 uBlurUv;    // blur radius in source UV
+uniform sampler2D uSpec;
+uniform vec4 uCrop;        // u0, v0, u1, v1 in source UV
+uniform vec2 uPeak;        // peak displacement / element size (UV)
+uniform vec2 uBlurUv;      // blur radius in source UV
+uniform float uDispersion; // spectral dispersion, 0 disables it
+uniform float uSpecStrength;
+uniform vec4 uTint;        // material tint (alpha = opacity)
+uniform float uDim;        // neutral dimming under the tint
 
 vec3 src(vec2 uv) {
   return texture2D(uSource, clamp(uv, 0.0, 1.0)).rgb;
 }
 
-void main() {
-  vec2 m = texture2D(uMap, vUv).rg;
-  vec2 disp = (m - 0.5) * 2.0;
-  vec2 cropSize = uCrop.zw - uCrop.xy;
-  vec2 uv = uCrop.xy + (vUv + disp * uPeak) * cropSize;
-
-  vec3 col;
-  if (uBlurUv.x > 0.000001 || uBlurUv.y > 0.000001) {
-    vec2 b = uBlurUv;
-    col  = src(uv) * 0.2500;
+vec3 blurAt(vec2 uv) {
+  vec2 b = uBlurUv;
+  if (b.x > 0.000001 || b.y > 0.000001) {
+    vec3 col  = src(uv) * 0.2500;
     col += src(uv + vec2(b.x, 0.0)) * 0.1250;
     col += src(uv - vec2(b.x, 0.0)) * 0.1250;
     col += src(uv + vec2(0.0, b.y)) * 0.1250;
@@ -1049,9 +1053,43 @@ void main() {
     col += src(uv - b) * 0.0625;
     col += src(uv + vec2(b.x, -b.y)) * 0.0625;
     col += src(uv + vec2(-b.x, b.y)) * 0.0625;
-  } else {
-    col = src(uv);
+    return col;
   }
+  return src(uv);
+}
+
+void main() {
+  vec2 m = texture2D(uMap, vUv).rg;
+  vec2 disp = (m - 0.5) * 2.0;
+  vec2 cropSize = uCrop.zw - uCrop.xy;
+  vec2 refr = disp * uPeak;
+  vec2 uv = uCrop.xy + (vUv + refr) * cropSize;
+
+  // Chromatic dispersion: red and blue sample slightly apart along the
+  // refraction direction. It grows toward the rim, where the lens bends the
+  // light the most, and fades out across the flat centre.
+  float mag = length(disp);
+  float fringe = smoothstep(0.02, 0.30, mag) * uDispersion * 3.0;
+  vec2 split = refr * (uDispersion * 0.5 + fringe * 0.35) * cropSize;
+
+  vec3 col = blurAt(uv);
+  if (split.x * split.x + split.y * split.y > 0.00000001) {
+    col.r = blurAt(uv + split).r;
+    col.b = blurAt(uv - split).b;
+  }
+
+  // Base tint and Clear dimming live inside the lens, under the rim light.
+  col *= 1.0 - uDim;
+  col = mix(col, uTint.rgb, uTint.a);
+
+  // Content-tinted specular light: highlights brighten the refracted colour
+  // instead of painting white, and the opposite rim darkens for depth.
+  vec4 spec = texture2D(uSpec, vUv);
+  float highlight = spec.r * spec.a * uSpecStrength;
+  float shade = (1.0 - spec.r) * spec.a * uSpecStrength;
+  vec3 glare = clamp(col * 1.65 + vec3(0.085), 0.0, 1.0);
+  col = mix(col, glare, clamp(highlight * 0.62, 0.0, 1.0));
+  col *= 1.0 - clamp(shade * 0.50, 0.0, 1.0);
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -1136,13 +1174,20 @@ class GlassInstance {
     this.aPos = -1;
     this.uSource = null;
     this.uMap = null;
+    this.uSpec = null;
     this.uCrop = null;
     this.uPeak = null;
     this.uBlurUv = null;
+    this.uDispersion = null;
+    this.uSpecStrength = null;
+    this.uTint = null;
+    this.uDim = null;
     this.glSourceTex = null;
     this.glMapTex = null;
+    this.glSpecTex = null;
     this.glSourceDrawable = null;
     this.glMapCanvas = null;
+    this.glSpecCanvas = null;
     this.glFailed = false;
     this.canvasWidth = 0;
     this.canvasHeight = 0;
@@ -1522,7 +1567,7 @@ class GlassInstance {
     );
     const materialBoost = opts.material === "clear" ? 1.12 : 1;
     let peak =
-      Math.min(bezel * 0.95, minSide * 0.22, 56) *
+      Math.min(bezel * 1.05, minSide * 0.26, 64) *
       opts.refraction *
       materialBoost;
     if (bezel <= 0.25 || radius <= 0.5 || peak <= 0.05) peak = 0;
@@ -1808,13 +1853,20 @@ class GlassInstance {
 
     let baseColor;
     if (tintColor) {
-      const alpha =
-        tintColor.a < 0.995
-          ? clamp(tintColor.a, 0.04, 0.8)
-          : clear
-            ? 0.3
+      if (clear) {
+        // Clear stays more transparent than Regular: the tint opacity is
+        // reduced and capped, while the dimming layer keeps content readable.
+        baseColor = {
+          ...tintColor,
+          a: clamp(tintColor.a * 0.45, 0.04, 0.26),
+        };
+      } else {
+        const alpha =
+          tintColor.a < 0.995
+            ? clamp(tintColor.a, 0.04, 0.8)
             : 0.44;
-      baseColor = { ...tintColor, a: alpha };
+        baseColor = { ...tintColor, a: alpha };
+      }
     } else if (clear) {
       baseColor = { r: 6, g: 6, b: 12, a: 0.16 };
     } else if (dark) {
@@ -1851,14 +1903,19 @@ class GlassInstance {
     }
     const contentColor = contentMode === "light" ? "#ffffff" : "#07070a";
 
+    const blurScale = clamp(geom.minSide / 48, 0.6, 1.8);
     const blurPx =
-      opts.blur != null ? opts.blur : clear ? 0.8 : 2.4;
+      opts.blur != null
+        ? opts.blur
+        : clear
+          ? 2.0 * blurScale
+          : 5.5 * blurScale;
     const fallbackBlurPx =
       opts.fallbackBlur != null
         ? opts.fallbackBlur
         : clear
           ? 4
-          : clamp(geom.minSide * 0.22, 8, 18);
+          : clamp(geom.minSide * 0.22, 8, 22);
     const saturation = opts.saturation;
     const brightness = clear ? 1.0 : 1.03;
     const specStrength =
@@ -1876,6 +1933,13 @@ class GlassInstance {
     const glowLayer = `radial-gradient(150px circle at var(--ag-px, 30%) var(--ag-py, 0%), rgb(255 255 255 / var(--ag-glow-alpha, ${glowBase})) 0%, rgb(255 255 255 / 0) 68%)`;
     const sheenLayer = `linear-gradient(180deg, rgba(255, 255, 255, ${sheenTop}) 0%, rgb(255 255 255 / 0) 38%, rgba(0, 0, 0, ${sheenBottom}) 100%)`;
 
+    const dimLayer =
+      clear && !contrastMore
+        ? "linear-gradient(0deg, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.16))"
+        : null;
+
+    // CSS mode paints on the host: pointer glow, generated specular map,
+    // broad sheen and Clear dimming.
     const layers = [glowLayer];
     const sizes = ["auto"];
     const positions = ["0 0"];
@@ -1890,14 +1954,20 @@ class GlassInstance {
     sizes.push("auto");
     positions.push("0 0");
     repeats.push("no-repeat");
-    if (clear && !contrastMore) {
-      // Clear is deliberately transparent. A neutral dimming layer keeps the
-      // content above it readable over media while letting colour through.
-      layers.push("linear-gradient(0deg, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.16))");
+    if (dimLayer) {
+      layers.push(dimLayer);
       sizes.push("auto");
       positions.push("0 0");
       repeats.push("no-repeat");
     }
+
+    // Source mode paints the lens in WebGL, including tint, Clear dimming and
+    // content-tinted specular light in the shader. The overlay keeps only the
+    // pointer glow and the broad sheen.
+    const sourceLayers = [glowLayer, sheenLayer];
+    const sourceSizes = ["auto", "auto"];
+    const sourcePositions = ["0 0", "0 0"];
+    const sourceRepeats = ["no-repeat", "no-repeat"];
 
     const lift = clamp(geom.minSide * 0.08, 4, 18);
     const outerBlur = clamp(geom.minSide * 0.26, 12, 48);
@@ -1941,10 +2011,15 @@ class GlassInstance {
       fallbackBlurPx,
       saturation,
       brightness,
+      dim: dimLayer ? 0.16 : 0,
       layers,
       sizes,
       positions,
       repeats,
+      sourceLayers,
+      sourceSizes,
+      sourcePositions,
+      sourceRepeats,
       outerShadow,
       innerShadow,
       shadowCss: `${outerShadow}, ${innerShadow}`,
@@ -2026,11 +2101,11 @@ class GlassInstance {
     if (this.canvas) {
       this.canvas.style.filter = `saturate(${theme.saturation}) brightness(${theme.brightness})`;
     }
-    this.overlay.style.backgroundColor = rgba(theme.baseColor);
-    this.overlay.style.backgroundImage = theme.layers.join(", ");
-    this.overlay.style.backgroundSize = theme.sizes.join(", ");
-    this.overlay.style.backgroundPosition = theme.positions.join(", ");
-    this.overlay.style.backgroundRepeat = theme.repeats.join(", ");
+    this.overlay.style.backgroundColor = "transparent";
+    this.overlay.style.backgroundImage = theme.sourceLayers.join(", ");
+    this.overlay.style.backgroundSize = theme.sourceSizes.join(", ");
+    this.overlay.style.backgroundPosition = theme.sourcePositions.join(", ");
+    this.overlay.style.backgroundRepeat = theme.sourceRepeats.join(", ");
     this.overlay.style.boxShadow = theme.sourceOverlayShadow;
   }
 
@@ -2148,6 +2223,7 @@ class GlassInstance {
       try {
         if (this.glSourceTex) this.gl.deleteTexture(this.glSourceTex);
         if (this.glMapTex) this.gl.deleteTexture(this.glMapTex);
+        if (this.glSpecTex) this.gl.deleteTexture(this.glSpecTex);
         if (this.vertexBuffer) this.gl.deleteBuffer(this.vertexBuffer);
         if (this.program) this.gl.deleteProgram(this.program);
         const lose = this.gl.getExtension("WEBGL_lose_context");
@@ -2157,10 +2233,22 @@ class GlassInstance {
     this.gl = null;
     this.program = null;
     this.vertexBuffer = null;
+    this.uSource = null;
+    this.uMap = null;
+    this.uSpec = null;
+    this.uCrop = null;
+    this.uPeak = null;
+    this.uBlurUv = null;
+    this.uDispersion = null;
+    this.uSpecStrength = null;
+    this.uTint = null;
+    this.uDim = null;
     this.glSourceTex = null;
     this.glMapTex = null;
+    this.glSpecTex = null;
     this.glSourceDrawable = null;
     this.glMapCanvas = null;
+    this.glSpecCanvas = null;
     this.canvasWidth = 0;
     this.canvasHeight = 0;
     if (this.wrapper) {
@@ -2215,13 +2303,20 @@ class GlassInstance {
       this.aPos = aPos;
       this.uSource = gl.getUniformLocation(program, "uSource");
       this.uMap = gl.getUniformLocation(program, "uMap");
+      this.uSpec = gl.getUniformLocation(program, "uSpec");
       this.uCrop = gl.getUniformLocation(program, "uCrop");
       this.uPeak = gl.getUniformLocation(program, "uPeak");
       this.uBlurUv = gl.getUniformLocation(program, "uBlurUv");
+      this.uDispersion = gl.getUniformLocation(program, "uDispersion");
+      this.uSpecStrength = gl.getUniformLocation(program, "uSpecStrength");
+      this.uTint = gl.getUniformLocation(program, "uTint");
+      this.uDim = gl.getUniformLocation(program, "uDim");
       this.glSourceTex = makeTex();
       this.glMapTex = makeTex();
+      this.glSpecTex = makeTex();
       this.glSourceDrawable = null;
       this.glMapCanvas = null;
+      this.glSpecCanvas = null;
       this.glFailed = false;
       return true;
     } catch (err) {
@@ -2274,6 +2369,7 @@ class GlassInstance {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.glMapTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(
       gl.TEXTURE_2D,
       0,
@@ -2284,6 +2380,26 @@ class GlassInstance {
     );
     gl.uniform1i(this.uMap, 1);
     this.glMapCanvas = canvas;
+    return true;
+  }
+
+  uploadSpecTexture(canvas) {
+    const gl = this.gl;
+    if (!gl) return false;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.glSpecTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      canvas,
+    );
+    gl.uniform1i(this.uSpec, 2);
+    this.glSpecCanvas = canvas;
     return true;
   }
 
@@ -2316,11 +2432,16 @@ class GlassInstance {
       if (forceUpload || this.glMapCanvas !== map.dispCanvas) {
         this.uploadMapTexture(map.dispCanvas);
       }
+      if (forceUpload || this.glSpecCanvas !== map.specCanvas) {
+        this.uploadSpecTexture(map.specCanvas);
+      }
 
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.glSourceTex);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.glMapTex);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, this.glSpecTex);
 
       gl.uniform4f(this.uCrop, crop.u0, crop.v0, crop.u1, crop.v1);
       gl.uniform2f(
@@ -2336,6 +2457,16 @@ class GlassInstance {
         (cropW * blurPx) / Math.max(geom.w, 1),
         (cropH * blurPx) / Math.max(geom.h, 1),
       );
+      gl.uniform1f(this.uDispersion, SPECTRAL_DISPERSION);
+      gl.uniform1f(this.uSpecStrength, clamp(theme.specStrength, 0, 2));
+      gl.uniform4f(
+        this.uTint,
+        theme.baseColor.r / 255,
+        theme.baseColor.g / 255,
+        theme.baseColor.b / 255,
+        clamp(theme.baseColor.a, 0, 1),
+      );
+      gl.uniform1f(this.uDim, clamp(theme.dim || 0, 0, 1));
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
