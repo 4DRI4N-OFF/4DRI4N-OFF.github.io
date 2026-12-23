@@ -2,7 +2,7 @@ import { AndromedaGlass } from "../src/andromeda-glass.js?v=0.2.0";
 
 /* ------------------------- draggable lens -------------------------- */
 
-const lens = document.getElementById("lens");
+const lens = document.getElementById("lens-glass");
 const lensStage = document.getElementById("lens-stage");
 const lensInstance = AndromedaGlass.get(lens);
 
