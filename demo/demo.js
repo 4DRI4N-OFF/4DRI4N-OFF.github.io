@@ -1,4 +1,4 @@
-import { AndromedaGlass } from "../src/andromeda-glass.js?v=0.2.0";
+import { AndromedaGlass } from "../src/andromeda-glass.js?v=0.2.1";
 
 /* ------------------------- draggable lens -------------------------- */
 

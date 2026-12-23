@@ -1,5 +1,5 @@
 /*!
- * Andromeda Glass v0.2.0
+ * Andromeda Glass v0.2.1
  * Liquid Glass for any web stack. Zero dependencies.
  *
  * The material model follows Apple's WWDC25 Liquid Glass principles:
@@ -8,7 +8,7 @@
  * specular rim light, Regular and Clear variants, and a fluid response
  * to interaction.
  */
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const isBrowser =
   typeof window !== "undefined" && typeof document !== "undefined";
