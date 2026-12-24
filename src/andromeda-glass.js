@@ -1,5 +1,5 @@
 /*!
- * Andromeda Glass v0.2.1
+ * Andromeda Glass v0.3.0
  * Liquid Glass for any web stack. Zero dependencies.
  *
  * The material model follows Apple's WWDC25 Liquid Glass principles:
@@ -8,7 +8,7 @@
  * specular rim light, Regular and Clear variants, and a fluid response
  * to interaction.
  */
-const VERSION = "0.2.1";
+const VERSION = "0.3.0";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const isBrowser =
   typeof window !== "undefined" && typeof document !== "undefined";
@@ -275,7 +275,9 @@ const GLOBAL_CSS = `
     }
     :where(
       [data-andromeda-glass][data-ag-mode="source"],
-      andromeda-glass[data-ag-mode="source"]
+      andromeda-glass[data-ag-mode="source"],
+      [data-andromeda-glass][data-ag-css-layer],
+      andromeda-glass[data-ag-css-layer]
     ) {
       position: relative;
     }
@@ -1126,6 +1128,88 @@ function createProgram(gl) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Presence: materialize / dematerialize optics                        */
+/* ------------------------------------------------------------------ */
+
+const MATERIALIZE_MS = 460;
+const DEMATERIALIZE_MS = 320;
+
+const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+const easeInOutCubic = (t) =>
+  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+function themeOuterShadow(theme, presence) {
+  const p = clamp(presence, 0, 1);
+  if (p <= 0.0005) return "none";
+  if (!theme.elevated) {
+    return `0 1px 2px rgba(0, 0, 0, ${(0.1 * p).toFixed(3)})`;
+  }
+  const alpha = (theme.dark ? 0.3 : 0.2) * p;
+  return `0 ${theme.lift.toFixed(1)}px ${theme.outerBlur.toFixed(1)}px rgba(0, 0, 0, ${alpha.toFixed(3)}), 0 2px 6px rgba(0, 0, 0, ${(0.12 * p).toFixed(3)})`;
+}
+
+function themeInnerShadow(theme, presence) {
+  const p = clamp(presence, 0, 1);
+  if (p <= 0.0005) return "none";
+  const dark = theme.dark;
+  const contrastMore = theme.contrastMore;
+  const rimColor = contrastMore && !dark ? "0, 0, 0" : "255, 255, 255";
+  const topRim = (contrastMore ? 0.95 : dark ? 0.38 : 0.8) * p;
+  const bottomRim = (contrastMore ? 0.35 : 0.1) * p;
+  const hairline = (contrastMore ? 0.9 : 0.09) * p;
+  const softLight = (dark ? 0.035 : 0.055) * p;
+  const softDark = (theme.clear ? 0.16 : 0.1) * p;
+  return [
+    `inset 0 1px 0 rgba(${rimColor}, ${topRim.toFixed(3)})`,
+    `inset 0 -1px 0 rgba(${rimColor}, ${bottomRim.toFixed(3)})`,
+    `inset 0 0 0 ${contrastMore ? "1.5px" : "1px"} rgba(${rimColor}, ${hairline.toFixed(3)})`,
+    `inset 0 14px 22px rgba(255, 255, 255, ${softLight.toFixed(3)})`,
+    `inset 0 -14px 24px rgba(0, 0, 0, ${softDark.toFixed(3)})`,
+  ].join(", ");
+}
+
+// Background layers at a given presence. The tint, blur, refraction and rim
+// light all scale together, so no optical layer is left at full strength while
+// the rest is flattening.
+function themeLayers(theme, presence, includeSpec, includeDim) {
+  const p = clamp(presence, 0, 1);
+  const layers = [];
+  const sizes = [];
+  const positions = [];
+  const repeats = [];
+  if (p > 0.0005) {
+    const add = (layer, size, position) => {
+      layers.push(layer);
+      sizes.push(size);
+      positions.push(position);
+      repeats.push("no-repeat");
+    };
+    add(
+      `radial-gradient(150px circle at var(--ag-px, 30%) var(--ag-py, 0%), rgb(255 255 255 / var(--ag-glow-alpha, ${theme.glowBase * p})) 0%, rgb(255 255 255 / 0) 68%)`,
+      "auto",
+      "0 0",
+    );
+    if (includeSpec && theme.specUrl && !theme.contrastMore) {
+      add(`url("${theme.specUrl}")`, "100% 100%", "center");
+    }
+    add(
+      `linear-gradient(180deg, rgba(255, 255, 255, ${theme.sheenTop * p}) 0%, rgb(255 255 255 / 0) 38%, rgba(0, 0, 0, ${theme.sheenBottom * p}) 100%)`,
+      "auto",
+      "0 0",
+    );
+    if (includeDim && theme.dim > 0.0005) {
+      const d = theme.dim * p;
+      add(
+        `linear-gradient(0deg, rgba(0, 0, 0, ${d}), rgba(0, 0, 0, ${d}))`,
+        "auto",
+        "0 0",
+      );
+    }
+  }
+  return { layers, sizes, positions, repeats };
+}
+
+/* ------------------------------------------------------------------ */
 /* Instance                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -1156,6 +1240,8 @@ class GlassInstance {
     this.pressedPointerId = null;
     this.pointerResetTimer = 0;
     this.pressAnim = null;
+    this.presence = 1;
+    this.presenceAnim = null;
 
     this.geom = null;
     this.map = null;
@@ -1169,6 +1255,7 @@ class GlassInstance {
     this.wrapper = null;
     this.canvas = null;
     this.overlay = null;
+    this.cssOverlay = null;
     this.gl = null;
     this.program = null;
     this.vertexBuffer = null;
@@ -1351,6 +1438,8 @@ class GlassInstance {
       this.pressAnim.cancel();
       this.pressAnim = null;
     }
+    this._stopPresenceAnim(true);
+    this.removeCssOverlay();
     this.connected = false;
     instances.delete(this);
   }
@@ -1361,6 +1450,7 @@ class GlassInstance {
     this.disconnect();
     this.removeFilter();
     this.deactivateSource();
+    this.removeCssOverlay();
     this.styles.restore();
     this.el.removeAttribute("data-ag-mode");
     this.el.removeAttribute("data-ag-render");
@@ -1514,6 +1604,119 @@ class GlassInstance {
       this.refreshTimer = 0;
       this._refreshNow();
     }, delay);
+  }
+
+  /* --------------------- materialize / dematerialize ----------------- */
+
+  materialize(options = {}) {
+    return this._animatePresence(1, options, MATERIALIZE_MS);
+  }
+
+  dematerialize(options = {}) {
+    return this._animatePresence(0, options, DEMATERIALIZE_MS);
+  }
+
+  _animatePresence(target, options, defaultDuration) {
+    const goal = target ? 1 : 0;
+    const opts = options && typeof options === "object" ? options : {};
+    const rawDuration = Number(opts.duration);
+    const duration = Number.isFinite(rawDuration)
+      ? clamp(rawDuration, 0, 10000)
+      : defaultDuration;
+    const rawDelay = Number(opts.delay);
+    const delay = Number.isFinite(rawDelay) ? clamp(rawDelay, 0, 10000) : 0;
+
+    this._stopPresenceAnim(false);
+    if (this.destroyed) return Promise.resolve(this);
+    this.env = getEnv();
+
+    const applyTarget = () => {
+      this.presence = goal;
+      this._applyPresence();
+    };
+
+    // Static fallback: nothing moves when the user asks for less motion.
+    if (!this.connected || this.env.reduceMotion) {
+      applyTarget();
+      return Promise.resolve(this);
+    }
+    if (Math.abs(this.presence - goal) < 0.0005) {
+      applyTarget();
+      return Promise.resolve(this);
+    }
+    if (duration <= 0 && delay <= 0) {
+      applyTarget();
+      return Promise.resolve(this);
+    }
+
+    return new Promise((resolve) => {
+      const from = clamp(this.presence, 0, 1);
+      const startedAt = performance.now() + delay;
+      const easing = goal === 1 ? easeOutCubic : easeInOutCubic;
+      const anim = { raf: 0, resolve, goal };
+      this.presenceAnim = anim;
+
+      const finish = () => {
+        if (this.presenceAnim !== anim) return;
+        this.presenceAnim = null;
+        this.presence = goal;
+        this._applyPresence();
+        resolve(this);
+      };
+
+      const step = (now) => {
+        if (this.presenceAnim !== anim) return;
+        if (this.destroyed || !this.connected) {
+          finish();
+          return;
+        }
+        if (getEnv().reduceMotion) {
+          finish();
+          return;
+        }
+        if (now < startedAt) {
+          anim.raf = requestAnimationFrame(step);
+          return;
+        }
+        const t =
+          duration > 0 ? clamp((now - startedAt) / duration, 0, 1) : 1;
+        const eased = easing(t);
+        this.presence = from + (goal - from) * eased;
+        this._applyPresence();
+        if (t >= 1) {
+          finish();
+        } else {
+          anim.raf = requestAnimationFrame(step);
+        }
+      };
+      anim.raf = requestAnimationFrame(step);
+    });
+  }
+
+  _stopPresenceAnim(complete = false) {
+    const anim = this.presenceAnim;
+    if (!anim) return;
+    this.presenceAnim = null;
+    if (anim.raf) cancelAnimationFrame(anim.raf);
+    if (complete) {
+      this.presence = anim.goal;
+      if (!this.destroyed) this._applyPresence();
+    }
+    if (anim.resolve) anim.resolve(this);
+  }
+
+  _applyPresence() {
+    if (this.destroyed) return;
+    this.setBaseGlow();
+    if (!this.theme || !this.geom) return;
+    const mode = this.mode;
+    if (mode === "source") {
+      this.styles.set("box-shadow", themeOuterShadow(this.theme, this.presence));
+      this.setOverlayTheme(this.theme);
+      this.updateSource();
+    } else if (mode === "live" || mode === "blur") {
+      this.applyCssPresence();
+    }
   }
 
   /* ----------------------------- geometry -------------------------- */
@@ -1931,140 +2134,215 @@ class GlassInstance {
     const glowBase = contrastMore ? 0.04 : dark ? 0.07 : 0.09;
     const sheenTop = dark ? 0.075 : 0.16;
     const sheenBottom = dark ? 0.12 : 0.055;
-    const glowLayer = `radial-gradient(150px circle at var(--ag-px, 30%) var(--ag-py, 0%), rgb(255 255 255 / var(--ag-glow-alpha, ${glowBase})) 0%, rgb(255 255 255 / 0) 68%)`;
-    const sheenLayer = `linear-gradient(180deg, rgba(255, 255, 255, ${sheenTop}) 0%, rgb(255 255 255 / 0) 38%, rgba(0, 0, 0, ${sheenBottom}) 100%)`;
-
-    const dimLayer =
-      clear && !contrastMore
-        ? "linear-gradient(0deg, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.16))"
-        : null;
-
-    // CSS mode paints on the host: pointer glow, generated specular map,
-    // broad sheen and Clear dimming.
-    const layers = [glowLayer];
-    const sizes = ["auto"];
-    const positions = ["0 0"];
-    const repeats = ["no-repeat"];
-    if (specUrl && !contrastMore) {
-      layers.push(`url("${specUrl}")`);
-      sizes.push("100% 100%");
-      positions.push("center");
-      repeats.push("no-repeat");
-    }
-    layers.push(sheenLayer);
-    sizes.push("auto");
-    positions.push("0 0");
-    repeats.push("no-repeat");
-    if (dimLayer) {
-      layers.push(dimLayer);
-      sizes.push("auto");
-      positions.push("0 0");
-      repeats.push("no-repeat");
-    }
-
-    // Source mode paints the lens in WebGL, including tint, Clear dimming and
-    // content-tinted specular light in the shader. The overlay keeps only the
-    // pointer glow and the broad sheen.
-    const sourceLayers = [glowLayer, sheenLayer];
-    const sourceSizes = ["auto", "auto"];
-    const sourcePositions = ["0 0", "0 0"];
-    const sourceRepeats = ["no-repeat", "no-repeat"];
-
     const lift = clamp(geom.minSide * 0.08, 4, 18);
     const outerBlur = clamp(geom.minSide * 0.26, 12, 48);
-    const outerShadow = opts.elevated
-      ? `0 ${lift.toFixed(1)}px ${outerBlur.toFixed(1)}px rgba(0, 0, 0, ${dark ? 0.3 : 0.2}), 0 2px 6px rgba(0, 0, 0, 0.12)`
-      : "0 1px 2px rgba(0, 0, 0, 0.1)";
 
-    const topRim = contrastMore
-      ? dark
-        ? "rgba(255, 255, 255, 0.95)"
-        : "rgba(0, 0, 0, 0.95)"
-      : dark
-        ? "rgba(255, 255, 255, 0.38)"
-        : "rgba(255, 255, 255, 0.8)";
-    const bottomRim = contrastMore
-      ? dark
-        ? "rgba(255, 255, 255, 0.35)"
-        : "rgba(0, 0, 0, 0.35)"
-      : "rgba(255, 255, 255, 0.1)";
-    const hairline = contrastMore
-      ? dark
-        ? "rgba(255, 255, 255, 0.9)"
-        : "rgba(0, 0, 0, 0.9)"
-      : "rgba(255, 255, 255, 0.09)";
-    const innerShadow = [
-      `inset 0 1px 0 ${topRim}`,
-      `inset 0 -1px 0 ${bottomRim}`,
-      `inset 0 0 0 ${contrastMore ? "1.5px" : "1px"} ${hairline}`,
-      `inset 0 14px 22px rgba(255, 255, 255, ${dark ? 0.035 : 0.055})`,
-      `inset 0 -14px 24px rgba(0, 0, 0, ${clear ? 0.16 : 0.1})`,
-    ].join(", ");
-
-    return {
+    const theme = {
       dark,
       clear,
       baseColor,
       contentColor,
       glowBase,
+      sheenTop,
+      sheenBottom,
       specStrength,
+      specUrl: specUrl || null,
+      contrastMore,
+      elevated: opts.elevated !== false,
+      lift,
+      outerBlur,
       blurPx,
       fallbackBlurPx,
       saturation,
       brightness,
-      dim: dimLayer ? 0.16 : 0,
-      layers,
-      sizes,
-      positions,
-      repeats,
-      sourceLayers,
-      sourceSizes,
-      sourcePositions,
-      sourceRepeats,
-      outerShadow,
-      innerShadow,
-      shadowCss: `${outerShadow}, ${innerShadow}`,
-      sourceOverlayShadow: innerShadow,
-      sourceOuterShadow: outerShadow,
+      dim: clear && !contrastMore ? 0.16 : 0,
     };
+
+    // Full-strength values stay cached on the theme; presence animations read
+    // the same numbers and scale them instead of regenerating maps.
+    const cssLayers = themeLayers(theme, 1, true, true);
+    const sourceLayers = themeLayers(theme, 1, false, false);
+    const outerShadow = themeOuterShadow(theme, 1);
+    const innerShadow = themeInnerShadow(theme, 1);
+    theme.layers = cssLayers.layers;
+    theme.sizes = cssLayers.sizes;
+    theme.positions = cssLayers.positions;
+    theme.repeats = cssLayers.repeats;
+    theme.sourceLayers = sourceLayers.layers;
+    theme.sourceSizes = sourceLayers.sizes;
+    theme.sourcePositions = sourceLayers.positions;
+    theme.sourceRepeats = sourceLayers.repeats;
+    theme.outerShadow = outerShadow;
+    theme.innerShadow = innerShadow;
+    theme.shadowCss = `${outerShadow}, ${innerShadow}`;
+    theme.sourceOverlayShadow = innerShadow;
+    theme.sourceOuterShadow = outerShadow;
+    return theme;
   }
 
   applyCssMode(mode, theme, geom, map, env) {
     this.deactivateSource();
+    this.removeCssOverlay();
     this.styles.unset("position");
     this.styles.unset("isolation");
     this.styles.set("border-radius", `${geom.radius}px`);
     this.styles.set("border-color", "transparent");
     this.styles.set("color", theme.contentColor);
-    this.styles.set("background-color", rgba(theme.baseColor));
-    this.styles.set("background-image", theme.layers.join(", "));
-    this.styles.set("background-size", theme.sizes.join(", "));
-    this.styles.set("background-position", theme.positions.join(", "));
-    this.styles.set("background-repeat", theme.repeats.join(", "));
-    this.styles.set("box-shadow", theme.shadowCss);
+    this.setModeAttributes(mode === "live" ? "live" : "blur");
+    this.applyCssPresence();
+  }
 
-    let filterValue = "none";
-    if (mode === "live" && env.live && env.blur) {
-      if (map && map.peak > 0.05) {
-        const id = this.ensureFilter(map, geom, theme);
-        filterValue = id ? `url(#${id})` : "none";
-      } else {
-        filterValue = `blur(${theme.blurPx}px) saturate(${theme.saturation}) brightness(${theme.brightness})`;
+  canHostLayer() {
+    return !/^(INPUT|IMG|HR|BR|TEXTAREA|SELECT|PROGRESS|METER|IFRAME|VIDEO|CANVAS|AUDIO|EMBED|OBJECT)$/.test(
+      this.el.tagName,
+    );
+  }
+
+  ensureCssOverlay() {
+    if (this.cssOverlay) return this.cssOverlay;
+    if (!this.canHostLayer()) return null;
+    const overlay = document.createElement("span");
+    overlay.setAttribute("aria-hidden", "true");
+    overlay.setAttribute("data-andromeda-layer", "");
+    overlay.style.position = "absolute";
+    overlay.style.top = "0";
+    overlay.style.left = "0";
+    overlay.style.width = "100%";
+    overlay.style.height = "100%";
+    overlay.style.borderRadius = "inherit";
+    overlay.style.pointerEvents = "none";
+    overlay.style.zIndex = "-1";
+    overlay.style.display = "block";
+    overlay.style.backgroundSize = "100% 100%";
+    overlay.style.backgroundPosition = "center";
+    overlay.style.backgroundRepeat = "no-repeat";
+    this.el.appendChild(overlay);
+    this.cssOverlay = overlay;
+    return overlay;
+  }
+
+  removeCssOverlay() {
+    try {
+      this.el.removeAttribute("data-ag-css-layer");
+    } catch {}
+    if (!this.cssOverlay) return;
+    if (this.cssOverlay.parentNode) {
+      this.cssOverlay.parentNode.removeChild(this.cssOverlay);
+    }
+    this.cssOverlay = null;
+  }
+
+  applyCssPresence() {
+    const theme = this.theme;
+    const geom = this.geom;
+    const map = this.map;
+    const env = this.env;
+    const mode = this.mode;
+    if (!theme || !geom || (mode !== "live" && mode !== "blur")) return;
+    const p = clamp(this.presence, 0, 1);
+
+    this.styles.set("border-radius", `${geom.radius}px`);
+    this.styles.set(
+      "background-color",
+      p <= 0.0005
+        ? "transparent"
+        : rgba(theme.baseColor, theme.baseColor.a * p),
+    );
+
+    // In CSS modes the generated specular map is a background layer, which
+    // cannot scale its own alpha. While the material is between states it
+    // moves to a transient overlay so the rim light can grow and flatten.
+    const hasSpec = !!theme.specUrl && !theme.contrastMore;
+    const useOverlay =
+      hasSpec && this.canHostLayer() && p > 0.0005 && p < 0.9995;
+    if (useOverlay) {
+      const overlay = this.ensureCssOverlay();
+      if (overlay) {
+        overlay.style.backgroundImage = `url("${theme.specUrl}")`;
+        overlay.style.opacity = String(p);
+        try {
+          this.el.setAttribute("data-ag-css-layer", "");
+        } catch {}
+        this.styles.set("isolation", "isolate");
       }
-    } else if (env.blur && !env.contrastMore) {
-      filterValue = `blur(${theme.fallbackBlurPx}px) saturate(${theme.saturation}) brightness(${theme.brightness})`;
+    } else {
+      this.removeCssOverlay();
+      this.styles.unset("isolation");
+    }
+
+    const layerSet = themeLayers(theme, p, hasSpec && !useOverlay, true);
+    const hasLayers = layerSet.layers.length > 0;
+    this.styles.set(
+      "background-image",
+      hasLayers ? layerSet.layers.join(", ") : "none",
+    );
+    this.styles.set(
+      "background-size",
+      hasLayers ? layerSet.sizes.join(", ") : "auto",
+    );
+    this.styles.set(
+      "background-position",
+      hasLayers ? layerSet.positions.join(", ") : "0 0",
+    );
+    this.styles.set(
+      "background-repeat",
+      hasLayers ? layerSet.repeats.join(", ") : "no-repeat",
+    );
+    const outer = themeOuterShadow(theme, p);
+    const inner = themeInnerShadow(theme, p);
+    this.styles.set(
+      "box-shadow",
+      p <= 0.0005 ? "none" : `${outer}, ${inner}`,
+    );
+
+    const saturation = 1 + (theme.saturation - 1) * p;
+    const brightness = 1 + (theme.brightness - 1) * p;
+    const liveFilter =
+      mode === "live" && env.live && env.blur && map && map.peak > 0.05;
+    let filterValue = "none";
+    if (liveFilter) {
+      const id = this.ensureFilter(map, geom, theme);
+      if (id) {
+        this.applyFilterPresence(p);
+        if (p > 0.0005) filterValue = `url(#${id})`;
+      }
+    } else if (p > 0.0005 && env.blur && !env.contrastMore) {
+      const blurPx =
+        mode === "live" && env.live && env.blur
+          ? theme.blurPx
+          : theme.fallbackBlurPx;
+      filterValue = `blur(${blurPx * p}px) saturate(${saturation}) brightness(${brightness})`;
     }
     this.styles.set("backdrop-filter", filterValue);
     this.styles.set("-webkit-backdrop-filter", filterValue);
+    if (!liveFilter) this.removeFilter();
+  }
 
-    if (!(mode === "live" && env.live && env.blur && map && map.peak > 0.05)) {
-      this.removeFilter();
+  applyFilterPresence(presence) {
+    const entry = this.filterEntry;
+    const theme = this.theme;
+    const map = this.map;
+    if (!entry || !theme || !map) return;
+    const p = clamp(presence, 0, 1);
+    const peak = Math.max(map.peak || 0, 0.001);
+    entry.displacement.setAttribute("scale", String(peak * p));
+    entry.blurNode.setAttribute(
+      "stdDeviation",
+      String(Math.max(theme.blurPx || 0, 0) * p),
+    );
+    entry.saturate.setAttribute(
+      "values",
+      String(1 + (theme.saturation - 1) * p),
+    );
+    const funcs = entry.transfer.children;
+    const slope = String(1 + (theme.brightness - 1) * p);
+    for (let i = 0; i < funcs.length; i++) {
+      funcs[i].setAttribute("slope", slope);
     }
-
-    this.setModeAttributes(mode === "live" ? "live" : "blur");
   }
 
   applySourceMode(theme, geom, map, srcInfo, env) {
+    this.removeCssOverlay();
     this.ensureWrapper();
     if (!this.initGL()) return false;
 
@@ -2078,7 +2356,7 @@ class GlassInstance {
     this.styles.set("color", theme.contentColor);
     this.styles.set("background-color", "transparent");
     this.styles.set("background-image", "none");
-    this.styles.set("box-shadow", theme.outerShadow);
+    this.styles.set("box-shadow", themeOuterShadow(theme, this.presence));
     this.styles.set("backdrop-filter", "none");
     this.styles.set("-webkit-backdrop-filter", "none");
 
@@ -2099,15 +2377,29 @@ class GlassInstance {
 
   setOverlayTheme(theme) {
     if (!this.overlay) return;
+    const p = clamp(this.presence, 0, 1);
     if (this.canvas) {
-      this.canvas.style.filter = `saturate(${theme.saturation}) brightness(${theme.brightness})`;
+      const saturation = 1 + (theme.saturation - 1) * p;
+      const brightness = 1 + (theme.brightness - 1) * p;
+      this.canvas.style.filter = `saturate(${saturation}) brightness(${brightness})`;
     }
+    const layerSet = themeLayers(theme, p, false, false);
+    const hasLayers = layerSet.layers.length > 0;
+    this.overlay.style.visibility = p <= 0.0005 ? "hidden" : "visible";
     this.overlay.style.backgroundColor = "transparent";
-    this.overlay.style.backgroundImage = theme.sourceLayers.join(", ");
-    this.overlay.style.backgroundSize = theme.sourceSizes.join(", ");
-    this.overlay.style.backgroundPosition = theme.sourcePositions.join(", ");
-    this.overlay.style.backgroundRepeat = theme.sourceRepeats.join(", ");
-    this.overlay.style.boxShadow = theme.sourceOverlayShadow;
+    this.overlay.style.backgroundImage = hasLayers
+      ? layerSet.layers.join(", ")
+      : "none";
+    this.overlay.style.backgroundSize = hasLayers
+      ? layerSet.sizes.join(", ")
+      : "auto";
+    this.overlay.style.backgroundPosition = hasLayers
+      ? layerSet.positions.join(", ")
+      : "0 0";
+    this.overlay.style.backgroundRepeat = hasLayers
+      ? layerSet.repeats.join(", ")
+      : "no-repeat";
+    this.overlay.style.boxShadow = themeInnerShadow(theme, p);
   }
 
   setModeAttributes(mode) {
@@ -2121,9 +2413,9 @@ class GlassInstance {
   setBaseGlow() {
     const theme = this.theme;
     if (!theme) return;
-    if (this.pressed) this.styles.set("--ag-glow-alpha", "0.62");
-    else if (this.hovering) this.styles.set("--ag-glow-alpha", "0.27");
-    else this.styles.set("--ag-glow-alpha", String(theme.glowBase));
+    const p = clamp(this.presence, 0, 1);
+    const base = this.pressed ? 0.62 : this.hovering ? 0.27 : theme.glowBase;
+    this.styles.set("--ag-glow-alpha", String(base * p));
   }
 
   ensureFilter(map, geom, theme) {
@@ -2445,34 +2737,39 @@ class GlassInstance {
       gl.bindTexture(gl.TEXTURE_2D, this.glSpecTex);
 
       gl.uniform4f(this.uCrop, crop.u0, crop.v0, crop.u1, crop.v1);
+      const presence = clamp(this.presence, 0, 1);
       gl.uniform2f(
         this.uPeak,
-        (map.peak || 0) / Math.max(geom.w, 1),
-        (map.peak || 0) / Math.max(geom.h, 1),
+        ((map.peak || 0) * presence) / Math.max(geom.w, 1),
+        ((map.peak || 0) * presence) / Math.max(geom.h, 1),
       );
       const cropW = Math.max(crop.u1 - crop.u0, 0.000001);
       const cropH = Math.max(crop.v1 - crop.v0, 0.000001);
-      const blurPx = Math.max(theme.blurPx || 0, 0);
+      const blurPx = Math.max(theme.blurPx || 0, 0) * presence;
       gl.uniform2f(
         this.uBlurUv,
         (cropW * blurPx) / Math.max(geom.w, 1),
         (cropH * blurPx) / Math.max(geom.h, 1),
       );
       gl.uniform1f(this.uDispersion, SPECTRAL_DISPERSION);
-      gl.uniform1f(this.uSpecStrength, clamp(theme.specStrength, 0, 2));
+      gl.uniform1f(
+        this.uSpecStrength,
+        clamp(theme.specStrength * presence, 0, 2),
+      );
       gl.uniform4f(
         this.uTint,
         theme.baseColor.r / 255,
         theme.baseColor.g / 255,
         theme.baseColor.b / 255,
-        clamp(theme.baseColor.a, 0, 1),
+        clamp(theme.baseColor.a * presence, 0, 1),
       );
-      gl.uniform1f(this.uDim, clamp(theme.dim || 0, 0, 1));
+      gl.uniform1f(this.uDim, clamp((theme.dim || 0) * presence, 0, 1));
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      this.canvas.style.visibility = "visible";
+      this.canvas.style.visibility =
+        presence <= 0.0005 ? "hidden" : "visible";
       return true;
     } catch (err) {
       return false;

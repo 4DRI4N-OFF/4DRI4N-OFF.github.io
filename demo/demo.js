@@ -1,4 +1,4 @@
-import { AndromedaGlass } from "../src/andromeda-glass.js?v=0.2.1";
+import { AndromedaGlass } from "../src/andromeda-glass.js?v=0.3.0";
 
 /* ------------------------- draggable lens -------------------------- */
 
@@ -129,6 +129,8 @@ const envChip = document.getElementById("api-env");
 const apiLog = document.getElementById("api-log");
 const apiButtons = Array.from(document.querySelectorAll("[data-api]"));
 const resetButton = document.getElementById("lab-reset");
+const materializeButton = document.getElementById("lab-materialize");
+const dematerializeButton = document.getElementById("lab-dematerialize");
 
 const materialButtons = Array.from(
   document.querySelectorAll("[data-lab-material]"),
@@ -412,6 +414,7 @@ const resetLab = () => {
   const inst = preview ? AndromedaGlass.get(preview) : null;
   if (inst && !inst.destroyed) {
     inst.clearOverrides();
+    inst.materialize({ duration: 0 });
     previewInstance = inst;
   } else if (preview) {
     previewInstance = AndromedaGlass.attach(preview, {});
@@ -577,6 +580,18 @@ if (preview) {
   }
 
   if (resetButton) resetButton.addEventListener("click", resetLab);
+  if (materializeButton) {
+    materializeButton.addEventListener("click", () => {
+      const inst = ensurePreview();
+      if (inst) inst.materialize();
+    });
+  }
+  if (dematerializeButton) {
+    dematerializeButton.addEventListener("click", () => {
+      const inst = ensurePreview();
+      if (inst) inst.dematerialize();
+    });
+  }
 }
 
 /* --------------------------- API console --------------------------- */
@@ -677,6 +692,20 @@ const handleApi = (action) => {
       const inst = ensurePreview();
       if (inst) inst.updateSource();
       logApi("updateSource(): recorte del fondo actualizado.");
+      break;
+    }
+    case "materialize": {
+      const inst = ensurePreview();
+      if (inst) inst.materialize();
+      logApi(
+        "materialize(): la lente y la luz de borde crecen sin animar la opacidad del contenido.",
+      );
+      break;
+    }
+    case "dematerialize": {
+      const inst = ensurePreview();
+      if (inst) inst.dematerialize();
+      logApi("dematerialize(): la lente y la luz de borde se aplanan.");
       break;
     }
     case "setDefaults": {

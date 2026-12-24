@@ -362,7 +362,37 @@ Instancia:
 | `clearOverrides()` | Quita las opciones puestas con `set()`. |
 | `refresh()` | Recalcula inmediatamente. |
 | `updateSource()` | Vuelve a mapear el fondo (útil si mueves una lente sobre una imagen). |
+| `materialize(options?)` | Anima la entrada del material: crece la lente y la luz de borde sin tocar la opacidad del contenido. Devuelve una promesa. |
+| `dematerialize(options?)` | Anima la salida aplanando la lente y la luz de borde. Devuelve una promesa. |
 | `destroy()` | Limpia observadores, filtros, canvas y estilos. |
+
+### Materializar y desmaterializar
+
+`materialize()` y `dematerialize()` animan la entrada y la salida del vidrio sin
+fundir la opacidad del elemento ni la de su contenido: la refracción, el blur, el
+tinte, la luz del borde, el brillo y las sombras crecen o se aplanan a la vez,
+usando los mapas ya cacheados. Las dos devuelven una promesa que se resuelve al
+terminar la animación.
+
+Ambas aceptan `{ duration, delay }` en milisegundos. `materialize()` tarda 460 ms
+y `dematerialize()` 320 ms por defecto; con `duration: 0` el estado se aplica al
+instante. Con `prefers-reduced-motion: reduce` el estado final se aplica de
+inmediato, sin animación.
+
+```js
+const glass = AndromedaGlass.attach(el, { backdrop: "#hero" });
+
+await glass.dematerialize(); // el vidrio se aplana; el contenido sigue visible
+el.hidden = true;
+
+el.hidden = false;
+await glass.materialize(); // la lente y la luz de borde vuelven a crecer
+```
+
+Después de `dematerialize()` el elemento conserva su contenido y su layout:
+ocúltalo o retíralo tú cuando la promesa termine. Llamar a `materialize()` o
+`dematerialize()` mientras hay otra animación en curso la interrumpe y continúa
+desde la presencia actual.
 
 ### Variables de diseño
 
@@ -403,8 +433,9 @@ aplicadas en la demo:
   son sólidos.
 - **La accesibilidad manda.** Con `prefers-reduced-transparency` o
   `prefers-contrast: more`, el material se vuelve más denso y legible. Con
-  `prefers-reduced-motion`, se desactivan el seguimiento del puntero y la escala
-  al pulsar. El foco visible del navegador no se elimina.
+  `prefers-reduced-motion`, se desactivan el seguimiento del puntero, la escala
+  al pulsar y la animación de materializar o desmaterializar (el estado final se
+  aplica sin transición). El foco visible del navegador no se elimina.
 
 > Las reglas de la guía son la referencia; esta demo aplica las decisiones de
 > diseño que se pueden trasladar a la web. El material no pretende ser una
@@ -423,9 +454,10 @@ expone:
 - `prefers-contrast: more`: fuerza el relleno casi opaco y un borde de contraste
   de 1.5 px; el contenido pasa a blanco o negro según el esquema. Se elimina
   `backdrop-filter` para no perder contraste.
-- `prefers-reduced-motion: reduce`: desactiva la escala al pulsar y el
-  seguimiento del puntero. El brillo base y el tinte siguen funcionando; no hay
-  movimiento elástico.
+- `prefers-reduced-motion: reduce`: desactiva la escala al pulsar, el
+  seguimiento del puntero y la animación de `materialize()` y `dematerialize()`;
+  ambos aplican su estado final de forma estática. El brillo base y el tinte
+  siguen funcionando; no hay movimiento elástico.
 - `prefers-color-scheme`: se usa como última opción para el modo claro u oscuro
   cuando no hay fondo que muestrear.
 - `prefers-reduced-transparency` no está soportado en Safari; si tu público usa
@@ -450,8 +482,10 @@ la capa visual lleva `aria-hidden="true"`.
   scroll) obliga a recalcular el filtro cada fotograma. Sobre una imagen fija o
   una superficie estable el coste baja mucho.
 - Los mapas de desplazamiento y especulares se generan una vez y se guardan en
-  una caché LRU por geometría y óptica. No se regeneran al mover el elemento ni
-  al cambiar el tinte.
+  una caché LRU por geometría y óptica. No se regeneran al mover el elemento, al
+  cambiar el tinte ni durante las animaciones de presencia: `materialize()` y
+  `dematerialize()` escalan la refracción, el blur, el tinte y la luz de borde
+  sobre esos mismos mapas.
 - La resolución del mapa se adapta al tamaño del elemento y al `devicePixelRatio`
   y se limita a 900 px de lado. El mapa se reescala al tamaño real de la
   superficie.
@@ -538,7 +572,9 @@ solo cambia el recorte de la textura de origen.
   lente y las tarjetas usan esa imagen como `backdrop` explícito.
 - La lente se arrastra con ratón, lápiz o dedo. El laboratorio permite cambiar
   material, forma, refracción, especular y tinte; los cambios se aplican al
-  instante.
+  instante. También incluye botones para materializar y desmaterializar el
+  preview y ver cómo la lente y la luz de borde crecen y se aplanan sin fundir el
+  contenido.
 - En la demo, las tarjetas, la barra y los botones usan `backdrop="#scene"` para
   que la refracción sea reproducible en Safari y Firefox, no solo en Chromium.
   Si quitas ese atributo en Chromium, la superficie refracta la página viva.

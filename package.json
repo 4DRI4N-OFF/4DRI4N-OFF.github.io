@@ -1,7 +1,7 @@
 {
   "name": "andromeda-glass",
-  "version": "0.2.1",
-  "description": "Liquid Glass for any web stack: a zero-dependency web component with Snell-based refraction, spectral dispersion, content-tinted specular rim light, adaptive tint and Regular/Clear variants.",
+  "version": "0.3.0",
+  "description": "Liquid Glass for any web stack: a zero-dependency web component with Snell-based refraction, spectral dispersion, content-tinted specular rim light, adaptive tint, Regular/Clear variants and materialize/dematerialize animations.",
   "type": "module",
   "main": "./src/andromeda-glass.js",
   "module": "./src/andromeda-glass.js",

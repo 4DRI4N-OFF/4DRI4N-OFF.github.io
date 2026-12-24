@@ -1257,7 +1257,7 @@ pre.code code {
   border-radius: 50%;
 }
 
-.lab-preview.is-icon > span:last-child {
+.lab-preview.is-icon > span:not([data-andromeda-layer]) {
   display: none;
 }
 

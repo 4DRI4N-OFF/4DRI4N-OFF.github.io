@@ -12,8 +12,8 @@
       name="description"
       content="Andromeda Glass: el material Liquid Glass de Apple, reconstruido como un web component sin dependencias. Refracción real, luz especular y tinte adaptativo en cualquier stack."
     />
-    <link rel="stylesheet" href="./demo/demo.css?v=0.2.1" />
-    <script type="module" src="./demo/demo.js?v=0.2.1"></script>
+    <link rel="stylesheet" href="./demo/demo.css?v=0.3.0" />
+    <script type="module" src="./demo/demo.js?v=0.3.0"></script>
   </head>
   <body>
     <div id="scene" class="scene" aria-hidden="true"></div>
@@ -38,7 +38,7 @@
           <a href="#api">API</a>
           <a href="#docs">Docs</a>
         </nav>
-        <a class="topbar-badge" href="#docs">v0.2</a>
+        <a class="topbar-badge" href="#docs">v0.3</a>
       </andromeda-glass>
     </header>
 
@@ -888,11 +888,19 @@
           </div>
 
           <div class="lab-actions">
+            <button type="button" class="lab-reset" id="lab-materialize">
+              Materializar
+            </button>
+            <button type="button" class="lab-reset" id="lab-dematerialize">
+              Desmaterializar
+            </button>
             <button type="button" class="lab-reset" id="lab-reset">
               Restablecer óptica
             </button>
             <span class="lab-note-inline"
-              >Vuelve a Regular, cápsula, escena y a los valores base de la
+              >Materializar y desmaterializar animan la lente y la luz de borde
+              sin cambiar la opacidad del contenido. Restablecer vuelve a
+              Regular, cápsula, escena y a los valores base de la
               librería.</span
             >
           </div>
@@ -926,7 +934,7 @@
               </p>
             </div>
             <div class="api-chips" aria-label="Estado de la API">
-              <span class="api-chip" id="api-version">v0.2.1</span>
+              <span class="api-chip" id="api-version">v0.3.0</span>
               <span class="api-chip" id="api-env">live · blur</span>
             </div>
           </div>
@@ -951,6 +959,12 @@
             </button>
             <button type="button" class="api-btn" data-api="updateSource">
               updateSource()
+            </button>
+            <button type="button" class="api-btn" data-api="materialize">
+              materialize()
+            </button>
+            <button type="button" class="api-btn" data-api="dematerialize">
+              dematerialize()
             </button>
             <button type="button" class="api-btn" data-api="setDefaults">
               setDefaults()
@@ -1070,7 +1084,7 @@ lens.set({ tint: "rgba(10, 132, 255, 0.55)" });
 lens.refresh();</code></pre>
 
           <div class="code-foot">
-            <span>MIT · v0.2.1</span>
+            <span>MIT · v0.3.0</span>
             <a href="./README.md">Documentación completa</a>
           </div>
         </div>

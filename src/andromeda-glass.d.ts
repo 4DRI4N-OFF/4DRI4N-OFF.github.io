@@ -35,6 +35,13 @@ export interface AndromedaGlassOptions {
   elevated?: boolean;
 }
 
+export interface AndromedaPresenceOptions {
+  /** Duración de la animación en milisegundos. */
+  duration?: number;
+  /** Retardo antes de empezar la animación, en milisegundos. */
+  delay?: number;
+}
+
 export interface AndromedaGlassEnvironment {
   live: boolean;
   blur: boolean;
@@ -50,6 +57,8 @@ export interface AndromedaGlassInstance {
   clearOverrides(): this;
   refresh(immediate?: boolean): void;
   updateSource(): void;
+  materialize(options?: AndromedaPresenceOptions): Promise<this>;
+  dematerialize(options?: AndromedaPresenceOptions): Promise<this>;
   destroy(): void;
 }
 
